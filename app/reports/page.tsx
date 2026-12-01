@@ -16,6 +16,7 @@ function Reports() {
   const [open, setOpen] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [newName, setNewName] = useState("");
+  const [copied, setCopied] = useState("");
 
   const guard = useCallback(async (action: () => Promise<void>) => {
     setError("");
@@ -107,6 +108,20 @@ function Reports() {
                 <option value="">No client</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
+              <button className="btn py-1.5" title={r.share_token ? "Copy the public link to send to the client" : "Create a public link to send to the client"}
+                onClick={() => guard(async () => {
+                  const token = r.share_token ?? (await api<{ shareToken: string }>(`/api/reports?id=${r.id}`, { share: true }, "PATCH")).shareToken;
+                  await navigator.clipboard.writeText(`${window.location.origin}/r/${token}`).catch(() => {});
+                  setCopied(r.id);
+                  await load();
+                })}>
+                {copied === r.id ? "Link copied" : r.share_token ? "Copy client link" : "Create client link"}
+              </button>
+              {r.share_token && (
+                <button className="hint underline" onClick={() => { if (confirm("Remove the client link? Anyone who has it will no longer be able to open the report.")) guard(async () => { await api(`/api/reports?id=${r.id}`, { share: false }, "PATCH"); setCopied(""); await load(); }); }}>
+                  Unshare
+                </button>
+              )}
               <button className="text-muted hover:text-high" aria-label={`Delete the report for ${r.brand_name}`}
                 onClick={() => { if (confirm(`Delete the report for ${r.brand_name}? This can't be undone.`)) guard(async () => { await api(`/api/reports?id=${r.id}`, undefined, "DELETE"); await load(); }); }}>
                 ✕

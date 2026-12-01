@@ -1,3 +1,4 @@
+import { createHash, randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { User } from "../types";
 import { HttpError } from "./http";
@@ -31,11 +32,30 @@ export function ok<T>(res: { data: T; error: { message: string } | null }): T {
 const adminEmails = () =>
   (process.env.ADMIN_EMAIL ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
 
+const KEY_PREFIX = "lpa_";
+export const hashKey = (key: string) => createHash("sha256").update(key).digest("hex");
+/** A new personal access key. Shown to its owner once; only its hash is stored. */
+export const newKey = () => KEY_PREFIX + randomBytes(24).toString("base64url");
+/** The server's secret, for signing things only the server should be able to produce. */
+export const serverSecret = () => secretKey() ?? "";
+
+/** The team member a personal access key belongs to, or null if the key is unknown or its owner was removed. */
+export async function userFromKey(key: string): Promise<User | null> {
+  if (!supabaseConfigured() || !key.startsWith(KEY_PREFIX)) return null;
+  const row = ok(await db().from("access_keys").select("id, user_id").eq("key_hash", hashKey(key)).maybeSingle());
+  if (!row) return null;
+  const profile = ok(await db().from("profiles").select("email, role").eq("id", row.user_id).maybeSingle());
+  if (!profile) return null;
+  await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("id", row.id);
+  return { id: row.user_id, email: profile.email, role: profile.role };
+}
+
 /** The signed-in team member or admin making this request, or null for a visitor. */
 export async function getUser(req: Request): Promise<User | null> {
   if (!supabaseConfigured()) return null;
   const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
+  if (token.startsWith(KEY_PREFIX)) return userFromKey(token);
   const { data, error } = await db().auth.getUser(token);
   if (error || !data.user?.email) return null;
   const { id } = data.user;
