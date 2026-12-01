@@ -49,6 +49,8 @@ export interface ReportSummary {
   client_id: string | null;
   created_by_email: string | null;
   summary: { gaps: number; claimsPct: number | null };
+  /** Set when the report has a public client link. */
+  share_token: string | null;
 }
 
 export interface ScrapedPage {

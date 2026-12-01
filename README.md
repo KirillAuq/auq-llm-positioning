@@ -31,6 +31,25 @@ Finds the gap between how a SaaS brand describes itself and how ChatGPT, Claude 
 
 Reports can be downloaded as Markdown or printed to PDF.
 
+## Using it from Claude (MCP connector)
+
+Team members can run audits and fetch reports from an AI assistant that supports MCP connectors.
+
+1. Log in, open your account page (click your email in the header) and create a key under "Connect your AI assistant".
+2. Add the connector address it shows to your assistant. In the Claude app: Settings → Connectors → Add custom connector. Where an app takes a URL and a key separately, use `https://<your-site>/api/mcp` with the key as a Bearer token.
+
+| Tool | What it does |
+| --- | --- |
+| `run_audit` | Starts an audit. Inputs, all optional: homepage, product pages, claims (one per line), a custom description, llms.txt, brand name, client. The first call only returns a review of what would run; the audit starts when called again with `confirmed: true`. |
+| `get_audit` | Progress of a running audit; when finished, a summary, the client link and the report id. |
+| `get_report` | A saved report in full as Markdown. |
+| `list_reports`, `list_clients` | What is saved, optionally by client. |
+| `share_report` | Creates or removes a report's client link. |
+
+- **Client link:** a public page showing the report as it looks in the app, with no login. A finished connector audit gets one automatically; on the Reports page it is created on request. Removing it stops the link for everyone. The pasted description is not shown on it.
+- **Keys** act as the person who created them, are stored only as a hash, and stop working when removed or when the member is removed.
+- **Background audits** run on the server in saved steps, each inside the platform's time limit, so nothing has to stay open. A step that dies is retried, up to three times.
+
 ## Setup
 
 ```bash
