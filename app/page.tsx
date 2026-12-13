@@ -60,12 +60,13 @@ export default function Home() {
     setHasClaims(input.claims.length > 0);
     setProgress({ step: "scrape", detail: "", done: 0, total: 1 });
     window.scrollTo(0, 0);
+    let leadId: string | undefined;
     try {
       if (visitor) {
         // Recorded before the audit starts, so it is kept even if they leave midway. A rejected
         // entry (a bad email) stops here; a recording failure on our side does not cost them the audit.
         try {
-          await api("/api/leads", { ...input, llmsTxt: input.llmsTxtGiven ? input.llmsTxt : "", ...visitor });
+          leadId = (await api<{ id?: string }>("/api/leads", { ...input, llmsTxt: input.llmsTxtGiven ? input.llmsTxt : "", ...visitor })).id;
         } catch (err) {
           if ((err as { status?: number }).status === 400) throw err;
         }
@@ -87,6 +88,9 @@ export default function Home() {
         }
       } else {
         saveReport(result);
+        // The visitor's copy lives in their browser; this one goes with their record for the admin.
+        // If it can't be saved, the visitor still gets their report.
+        if (leadId) api("/api/leads", { id: leadId, report: result }, "PATCH").catch(() => {});
       }
       setReport(result);
       window.scrollTo(0, 0);

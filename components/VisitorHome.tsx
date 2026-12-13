@@ -247,7 +247,7 @@ export default function VisitorHome({ onRun, error, recordsNotice }: {
               {step > 0 && !last && <button type="button" className="hint underline" onClick={() => go(STEPS.length - 1)}>Skip to the last step</button>}
             </div>
             {last && <p className="hint mt-3">The audit takes a few minutes. You&apos;ll need to keep this window open until it finishes.</p>}
-            {recordsNotice && <p className="hint mt-3">We keep a record of the websites and details submitted here.</p>}
+            {recordsNotice && <p className="hint mt-3">We keep a record of the websites and details submitted here, and of the report they produce.</p>}
           </form>
         </div>
       </section>
