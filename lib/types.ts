@@ -38,6 +38,8 @@ export interface Lead {
   brand_hint: string;
   positioning_doc: string;
   claims: string[];
+  /** When their finished report was saved with the record; null if the audit never finished. */
+  report_at: string | null;
 }
 
 /** A saved team report as listed, without its full contents. */

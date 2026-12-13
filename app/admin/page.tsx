@@ -2,9 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Guard from "@/components/Guard";
+import ReportView from "@/components/ReportView";
 import { api } from "@/lib/client";
 import { useAuth } from "@/lib/auth";
-import type { Lead, Role, TeamMember } from "@/lib/types";
+import type { Lead, Report, Role, TeamMember } from "@/lib/types";
 
 function useGuarded() {
   const [error, setError] = useState("");
@@ -21,15 +22,16 @@ function useGuarded() {
 
 const csvCell = (v: string) => `"${v.replace(/"/g, '""')}"`;
 
-function Leads() {
+function Leads({ onOpen }: { onOpen: (report: Report) => void }) {
   const [leads, setLeads] = useState<Lead[] | null>(null);
+  const [saved, setSaved] = useState("");
   const { error, run } = useGuarded();
   const load = useCallback(() => run(async () => setLeads((await api<{ leads: Lead[] }>("/api/leads")).leads)), [run]);
   useEffect(() => { load(); }, [load]);
 
   const download = () => {
-    const rows = [["Date", "Name", "Email", "Website", "Brand name", "URLs", "llms.txt", "Claims", "Positioning doc"],
-      ...(leads ?? []).map((l) => [l.created_at, l.name, l.email ?? "", l.domain, l.brand_hint, l.urls.join(" "), l.llms_txt, l.claims.join(" | "), l.positioning_doc])];
+    const rows = [["Date", "Name", "Email", "Website", "Report finished", "Brand name", "URLs", "llms.txt", "Claims", "Positioning doc"],
+      ...(leads ?? []).map((l) => [l.created_at, l.name, l.email ?? "", l.domain, l.report_at ? "yes" : "no", l.brand_hint, l.urls.join(" "), l.llms_txt, l.claims.join(" | "), l.positioning_doc])];
     const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -38,11 +40,23 @@ function Leads() {
     URL.revokeObjectURL(a.href);
   };
 
+  const view = (l: Lead) => run(async () => {
+    onOpen((await api<{ report: Report }>(`/api/leads?id=${l.id}`)).report);
+    window.scrollTo(0, 0);
+  });
+  // Copies a visitor's report into the team's reports, where it can be filed under a client and shared.
+  const keep = (l: Lead) => run(async () => {
+    const { report } = await api<{ report: Report }>(`/api/leads?id=${l.id}`);
+    await api("/api/reports", { report, clientId: null });
+    setSaved(l.id);
+  });
+
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-2xl text-sm text-muted">
-          Every audit started by a visitor who was not logged in, with what they entered. Team audits are not listed here.
+          Every audit started by a visitor who was not logged in: what they entered, and the report they got if the
+          audit finished. Team audits are not listed here.
         </p>
         <button className="btn" disabled={!leads?.length} onClick={download}>Download CSV</button>
       </div>
@@ -56,9 +70,18 @@ function Leads() {
               <summary className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 p-3">
                 <span className="font-medium">{l.domain}</span>
                 <span className={l.email || l.name ? "" : "text-muted"}>{[l.name, l.email].filter(Boolean).join(" · ") || "No name or email given"}</span>
-                <span className="hint ml-auto">{new Date(l.created_at).toLocaleString()}</span>
+                <span className={`ml-auto rounded-full border px-2 py-0.5 text-xs ${l.report_at ? "border-chatgpt text-chatgpt" : "border-line-strong text-muted"}`}>{l.report_at ? "Report ready" : "No report"}</span>
+                <span className="hint">{new Date(l.created_at).toLocaleString()}</span>
               </summary>
               <div className="space-y-3 border-t border-line p-3">
+                {l.report_at ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button className="btn btn-primary" onClick={() => view(l)}>View their report</button>
+                    <button className="btn" onClick={() => keep(l)}>{saved === l.id ? "Saved to team reports" : "Save to team reports"}</button>
+                  </div>
+                ) : (
+                  <p className="text-muted">No report was saved for this one: the audit did not finish, or it ran before reports were kept.</p>
+                )}
                 {l.brand_hint && <div><div className="eyebrow">Brand name</div><p className="mt-1">{l.brand_hint}</p></div>}
                 <div>
                   <div className="eyebrow">URLs</div>
@@ -143,6 +166,9 @@ function Team() {
 
 function Admin() {
   const [tab, setTab] = useState<"leads" | "team">("leads");
+  // A visitor's report takes over the whole page, at the report's full width.
+  const [open, setOpen] = useState<Report | null>(null);
+  if (open) return <ReportView report={open} closeLabel="Back to visitor audits" onClose={() => setOpen(null)} />;
   return (
     <div className="mx-auto max-w-4xl">
       <h1 className="display-md">Admin</h1>
@@ -154,7 +180,7 @@ function Admin() {
           </button>
         ))}
       </div>
-      <div className="mt-6">{tab === "leads" ? <Leads /> : <Team />}</div>
+      <div className="mt-6">{tab === "leads" ? <Leads onOpen={setOpen} /> : <Team />}</div>
     </div>
   );
 }
