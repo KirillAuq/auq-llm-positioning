@@ -179,6 +179,11 @@ function SettingsForm() {
                         Reset to {DEFAULT_SETTINGS.models[name]}
                       </button>
                     )}
+                    <label className="label mt-3" htmlFor={`fallback-${name}`}>Fallback model ID <span className="font-normal text-muted">(optional)</span></label>
+                    <input id={`fallback-${name}`} className="input font-mono" list={`models-${name}`} value={s.fallbackModels[name]}
+                      placeholder="No fallback"
+                      onChange={(e) => update({ fallbackModels: { ...s.fallbackModels, [name]: e.target.value.trim() } })} />
+                    <p className="hint mt-1">Tried once if a call to the model above fails. It uses the same API key, so it cannot help when the account itself is out of credit.</p>
                   </div>
                   <div>
                     <label className="label" htmlFor={`key-${name}`}>API key</label>

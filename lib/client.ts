@@ -1,7 +1,7 @@
 "use client";
 
 import { accessToken } from "./session";
-import { claimQuestion, domainOf, readVerdict } from "./shared";
+import { claimQuestion, domainOf, fallbackNotes, readVerdict } from "./shared";
 import type { AuditInput } from "./shared";
 
 export * from "./shared";
@@ -258,6 +258,7 @@ export async function runAudit(input: AuditInput, onProgress: (p: Progress) => v
     ...analyze, step: "gaps", self, positioningDoc: input.positioningDoc, views: report.views, providers,
   });
   report.gapReport = gapReport;
+  notes.push(...fallbackNotes(report.questions));
 
   return report;
 }

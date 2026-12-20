@@ -20,6 +20,14 @@ export const DEFAULT_SETTINGS: Settings = {
     // being audited, so no model grades its own answers.
     deepinfra: "zai-org/GLM-5.2",
   },
+  // Tried once when a call to the model above fails (a wrong or retired model ID, an
+  // outage, a rate limit). These are the models the app has been running on.
+  fallbackModels: {
+    chatgpt: "gpt-6.2-sol",
+    claude: "claude-sonnet-5-5",
+    gemini: "gemini-3.5-flash",
+    deepinfra: "zai-org/GLM-5.2",
+  },
   webSearch: true,
   includeDomain: true,
 };

@@ -24,7 +24,14 @@ export function cleanSettings(input: any): Settings {
     const m = input?.models?.[k];
     if (typeof m === "string" && m.trim()) models[k] = m.trim().slice(0, 200);
   }
+  const fallbackModels = { ...d.fallbackModels };
+  for (const k of KEY_NAMES) {
+    const m = input?.fallbackModels?.[k];
+    // An empty string is a real choice here: it switches the fallback off.
+    if (typeof m === "string") fallbackModels[k] = m.trim().slice(0, 200);
+  }
   return {
+    fallbackModels,
     fixedQuestions: questions.length ? questions : d.fixedQuestions,
     autoQuestionCount: Number.isFinite(count) ? Math.max(0, Math.min(12, Math.round(count))) : d.autoQuestionCount,
     models,

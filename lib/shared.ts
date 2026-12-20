@@ -3,7 +3,7 @@
 
 import { MAX_CLAIM_CHARS, MAX_CLAIMS } from "./defaults";
 import { PROVIDER_LABEL, PROVIDERS, SIMILARITY_LABEL, VERDICT_LABEL } from "./types";
-import type { Answer, ClaimCheck, ClaimResult, Provider, Report } from "./types";
+import type { Answer, ClaimCheck, ClaimResult, Provider, Question, Report } from "./types";
 
 export function domainOf(url: string) {
   try {
@@ -72,6 +72,16 @@ export function claimScore(claims: ClaimCheck[], provider?: Provider): ClaimScor
   }
   s.pct = s.answered ? Math.round((s.confirmed / s.answered) * 100) : null;
   return s;
+}
+
+/** One line per LLM that had to answer on its fallback model, so the reader knows which model they are looking at. */
+export function fallbackNotes(questions: Question[]): string[] {
+  return PROVIDERS.flatMap((p) => {
+    const hit = questions.map((q) => q.answers[p]).filter((a) => a?.fallback);
+    if (!hit.length) return [];
+    const { from, reason } = hit[0]!.fallback!;
+    return [`${PROVIDER_LABEL[p]} answered ${hit.length} of ${questions.length} questions on its fallback model ${hit[0]!.model}, because ${from} failed: ${reason}`];
+  });
 }
 
 export function reportToMarkdown(r: Report): string {

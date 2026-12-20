@@ -6,16 +6,16 @@
 // if a call dies the step it was on can simply be run again.
 
 import { createHmac, randomUUID } from "node:crypto";
-import { claimQuestion, domainOf, readVerdict } from "../shared";
+import { claimQuestion, domainOf, fallbackNotes, readVerdict } from "../shared";
 import type { AuditInput } from "../shared";
 import { PROVIDER_LABEL, PROVIDERS } from "../types";
 import type { Answer, BrandSelf, ClaimCheck, GapReport, LlmView, Provider, Question, QuestionComparison, Report, ScrapedPage, Settings, User } from "../types";
 import { analyzeCompare, analyzeGaps, analyzeQuestions, analyzeSelf, analyzeView } from "./analysis";
 import { HttpError } from "./http";
-import { ask } from "./providers";
+import { askProvider } from "./ask";
 import { saveTeamReport } from "./reports";
 import { scrape, scrapeLlmsTxt } from "./scrape";
-import { keySources, loadApp, resolveKey } from "./settings";
+import { keySources, loadApp } from "./settings";
 import { db, ok, serverSecret } from "./supabase";
 
 export interface JobInput extends AuditInput { clientId?: string | null }
@@ -45,16 +45,9 @@ const STALE_MS = 6 * 60_000;
 const MAX_ATTEMPTS = 3;
 
 async function askAll(state: State, questions: Question[]) {
-  const { settings } = await loadApp();
   // Every question goes to every LLM at once, so the step takes as long as the slowest answer, not the sum.
   await Promise.all(questions.flatMap((q) => state.providers.map(async (p) => {
-    let answer: Answer;
-    try {
-      answer = await ask(p, { key: await resolveKey(p), model: settings.models[p], question: q.text, webSearch: settings.webSearch });
-    } catch (err) {
-      answer = { ok: false, error: err instanceof Error ? err.message : String(err) };
-    }
-    q.answers[p] = answer;
+    q.answers[p] = await askProvider(p, q.text).catch((err): Answer => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
   })));
 }
 
@@ -127,15 +120,9 @@ export const AUDIT_STEPS: { label: string; run: (job: Job) => Promise<void> }[] 
     label: "Checking the claims",
     async run({ input, state }) {
       if (!input.claims.length) return;
-      const { settings } = await loadApp();
       const checks: ClaimCheck[] = input.claims.map((claim, i) => ({ id: `c${i}`, claim, results: {} }));
       await Promise.all(checks.flatMap((c) => state.providers.map(async (p) => {
-        let answer: Answer;
-        try {
-          answer = await ask(p, { key: await resolveKey(p), model: settings.models[p], question: claimQuestion(state.brandInQuestion, c.claim), webSearch: settings.webSearch });
-        } catch (err) {
-          answer = { ok: false, error: err instanceof Error ? err.message : String(err) };
-        }
+        const answer = await askProvider(p, claimQuestion(state.brandInQuestion, c.claim)).catch((err): Answer => ({ ok: false, error: err instanceof Error ? err.message : String(err) }));
         c.results[p] = readVerdict(answer);
       })));
       state.claims = checks;
@@ -184,7 +171,7 @@ function toReport(job: Job): Report {
     comparisons: state.comparisons,
     claims: state.claims,
     gapReport: state.gapReport,
-    notes: state.notes,
+    notes: [...state.notes, ...fallbackNotes([...state.fixed, ...state.generated])],
   };
 }
 

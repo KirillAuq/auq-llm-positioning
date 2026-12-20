@@ -1,6 +1,5 @@
+import { askProvider } from "@/lib/server/ask";
 import { handle, HttpError } from "@/lib/server/http";
-import { ask } from "@/lib/server/providers";
-import { loadApp, resolveKey } from "@/lib/server/settings";
 import { PROVIDERS } from "@/lib/types";
 import type { Answer, Provider } from "@/lib/types";
 
@@ -17,7 +16,6 @@ export async function POST(req: Request) {
     if (typeof question !== "string" || !question.trim() || question.length > 2000) {
       throw new HttpError(400, "Question must be 1-2000 characters");
     }
-    const { settings } = await loadApp();
-    return ask(provider, { key: await resolveKey(provider), model: settings.models[provider], question, webSearch: settings.webSearch });
+    return askProvider(provider, question);
   });
 }

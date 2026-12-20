@@ -12,6 +12,8 @@ export interface Settings {
   fixedQuestions: string[];
   autoQuestionCount: number;
   models: Record<KeyName, string>;
+  /** The model to retry on when a call to the main model fails. Empty means no retry. */
+  fallbackModels: Record<KeyName, string>;
   /** Let each LLM search the web, as the consumer apps usually do. */
   webSearch: boolean;
   /** Replace [brand] with "Name (domain.com)" so ambiguous names resolve to the right company. */
@@ -77,6 +79,8 @@ export interface Answer {
   model?: string;
   citations?: Citation[];
   error?: string;
+  /** Set when the main model failed and the fallback model answered instead. */
+  fallback?: { from: string; reason: string };
 }
 
 export interface Question {

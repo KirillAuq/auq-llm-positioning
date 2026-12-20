@@ -20,8 +20,14 @@ const providersIn = (v: unknown) => strings(v).filter((p): p is Provider => PROV
 
 async function run<T>(p: { system: string; user: string }): Promise<T> {
   const key = await resolveKey("deepinfra");
-  const model = (await loadApp()).settings.models.deepinfra;
-  return analyst<T>(key, model, p.system, p.user);
+  const { models, fallbackModels } = (await loadApp()).settings;
+  try {
+    return await analyst<T>(key, models.deepinfra, p.system, p.user);
+  } catch (err) {
+    // The analyst gets the same second chance as the audited LLMs.
+    if (!fallbackModels.deepinfra || fallbackModels.deepinfra === models.deepinfra) throw err;
+    return analyst<T>(key, fallbackModels.deepinfra, p.system, p.user);
+  }
 }
 
 export async function analyzeSelf(pages: ScrapedPage[], doc: string, brandHint: string): Promise<BrandSelf> {
